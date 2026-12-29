@@ -11,8 +11,8 @@ METRICS = ("matched", "rotated", "uniform", "all_correct", "flip")
 SEEDS = (7, 17, 27, 37, 47)
 
 
-def render(seed, per_class):
-    """Produce N x 3 variants. Position, scale, orientation and noise stay fixed per row."""
+def scenes(seed, per_class):
+    """Draw object geometry and one noise field per object."""
     rng = np.random.default_rng(seed)
     labels = np.repeat(np.arange(3), per_class)
     n = len(labels)
@@ -28,8 +28,19 @@ def render(seed, per_class):
     tri = (y <= .7*r) & (y >= np.sqrt(3)*abs(x) - 1.4*r)
     masks = np.choose(labels[:, None, None], (disk, square, tri))
     noise = rng.normal(0, .045, (n, 1, 24, 24, 3))
-    pixels = np.where(masks[:, None, :, :, None], .94, COLORS[None, :, None, None, :])
-    return (pixels + noise).clip(0, 1), labels
+    return masks, noise, labels
+
+
+def composite(masks, noise, backgrounds):
+    """Backgrounds broadcast over object, presentation, height, width and RGB."""
+    pixels = np.where(masks[:, None, :, :, None], .94, backgrounds)
+    return (pixels + noise).clip(0, 1)
+
+
+def render(seed, per_class):
+    """Produce N x 3 variants. Position, scale, orientation and noise stay fixed per row."""
+    masks, noise, labels = scenes(seed, per_class)
+    return composite(masks, noise, COLORS[None, :, None, None, :]), labels
 
 
 def features(images):
